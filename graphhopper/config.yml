@@ -1,0 +1,59 @@
+graphhopper:
+
+  datareader.file: /data/osm/oberbayern-latest.osm.pbf
+  graph.location: /data/graph
+
+  # GH 8 profile format: vehicle is required, turn_costs is a boolean
+  profiles:
+    - name: bike_fastest
+      vehicle: bike
+      weighting: custom
+      turn_costs: false
+      custom_model:
+        priority:
+          - if: road_class == MOTORWAY || road_class == TRUNK
+            multiply_by: 0.0
+          - if: road_access == DESTINATION
+            multiply_by: 0.1
+          - if: road_class == RESIDENTIAL || road_class == LIVING_STREET || road_class == UNCLASSIFIED || road_class == TERTIARY
+            multiply_by: 1.5
+
+    - name: bike_shortest
+      vehicle: bike
+      weighting: custom
+      turn_costs: false
+      custom_model:
+        distance_influence: 10000
+        priority:
+          - if: road_class == MOTORWAY || road_class == TRUNK
+            multiply_by: 0.0
+          - if: road_access == DESTINATION
+            multiply_by: 0.1
+          - if: road_class == RESIDENTIAL || road_class == LIVING_STREET || road_class == UNCLASSIFIED || road_class == TERTIARY
+            multiply_by: 1.5
+
+  profiles_ch:
+    - profile: bike_fastest
+    - profile: bike_shortest
+
+  routing:
+    non_ch.max_waypoint_distance: 500000
+
+  import.osm.ignored_highways: motorway,motorway_link
+
+server:
+  application_connectors:
+    - type: http
+      port: 8989
+      bind_host: 0.0.0.0
+  admin_connectors:
+    - type: http
+      port: 8990
+      bind_host: 127.0.0.1
+  request_log:
+    appenders: []
+
+logging:
+  level: WARN
+  appenders:
+    - type: console

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Munich Bike Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+
+  <!-- Hint banner — shown while user is picking a point on the map -->
+  <div id="pick-hint" style="display:none;position:fixed;top:16px;left:50%;transform:translateX(-50%);z-index:2000;background:#18181b;color:white;padding:11px 18px;border-radius:8px;align-items:center;gap:16px;font-size:13px;font-weight:500;box-shadow:0 4px 20px rgba(0,0,0,.35);white-space:nowrap;">
+    <span id="pick-hint-text"></span>
+    <button onclick="cancelPicking()" style="background:rgba(255,255,255,.15);border:none;color:white;padding:4px 10px;border-radius:5px;font-size:12px;cursor:pointer;">✕ Cancel</button>
+  </div>
+
+  <aside id="sidebar">
+    <div id="sidebar-header">
+      <span id="sidebar-icon">🚲</span>
+      <div>
+        <h1>Munich Bike Map</h1>
+        <p>OpenStreetMap data</p>
+      </div>
+    </div>
+
+    <!-- Route planning -->
+    <section class="panel panel-route">
+      <h2>Route planning <span id="gh-status" style="float:right;font-size:11px;font-weight:400"></span></h2>
+
+      <div class="waypoint-row">
+        <div class="wp-dot wp-dot-a">A</div>
+        <div class="wp-label" id="wp-from">Not set</div>
+        <button class="pick-btn" id="pick-from" onclick="startPicking('from')">Set</button>
+      </div>
+      <div class="waypoint-row">
+        <div class="wp-dot wp-dot-b">B</div>
+        <div class="wp-label" id="wp-to">Not set</div>
+        <button class="pick-btn" id="pick-to" onclick="startPicking('to')">Set</button>
+      </div>
+
+      <div class="mode-tabs">
+        <button class="mode-btn active" data-mode="fastest">
+          <span class="mode-icon" style="background:#2563eb"></span>Fastest
+        </button>
+        <button class="mode-btn" data-mode="shortest">
+          <span class="mode-icon" style="background:#16a34a"></span>Shortest
+        </button>
+        <button class="mode-btn" data-mode="low_signals">
+          <span class="mode-icon" style="background:#7c3aed"></span>Fewer lights
+        </button>
+      </div>
+
+      <div id="route-list"></div>
+      <div id="route-status" style="font-size:12px;min-height:18px;margin:4px 0;"></div>
+      <button class="btn-secondary" onclick="clearRoute()">✕ Clear route</button>
+    </section>
+
+    <!-- Layers -->
+    <section class="panel">
+      <h2>Bike paths</h2>
+      <label class="toggle-row" data-layer="cycleway">
+        <span class="swatch" style="background:#22a74f"></span>
+        <span class="toggle-label">Dedicated cycleway</span>
+        <input type="checkbox" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+      <label class="toggle-row" data-layer="bicycle_road">
+        <span class="swatch" style="background:#2563eb"></span>
+        <span class="toggle-label">Fahrradstraße</span>
+        <input type="checkbox" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+      <label class="toggle-row" data-layer="cycle_lane">
+        <span class="swatch" style="background:#d97706"></span>
+        <span class="toggle-label">Cycle lane (on road)</span>
+        <input type="checkbox" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+      <label class="toggle-row" data-layer="shared_path">
+        <span class="swatch" style="background:#7c3aed"></span>
+        <span class="toggle-label">Shared path</span>
+        <input type="checkbox" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+    </section>
+
+    <section class="panel">
+      <h2>Infrastructure</h2>
+      <label class="toggle-row" data-layer="traffic_lights">
+        <span class="swatch swatch-circle" style="background:#ef4444"></span>
+        <span class="toggle-label">Traffic lights</span>
+        <input type="checkbox" checked />
+        <span class="toggle-track"><span class="toggle-thumb"></span></span>
+      </label>
+    </section>
+
+    <section class="panel">
+      <h2>Data</h2>
+      <div id="data-source" style="font-size:12px;margin-bottom:8px;color:#52525b;line-height:1.5;"></div>
+      <button class="btn-primary" onclick="loadData()">↺ Reload map data</button>
+    </section>
+
+    <section class="panel" id="stats-panel" style="display:none">
+      <h2>Statistics</h2>
+      <div id="stats-grid"></div>
+    </section>
+  </aside>
+
+  <main id="map"></main>
+
+  <div id="loading-overlay" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);align-items:center;justify-content:center;z-index:9999;">
+    <div style="background:white;border-radius:12px;padding:28px 32px;text-align:center;box-shadow:0 20px 40px rgba(0,0,0,.2);">
+      <div class="spinner"></div>
+      <p id="loading-text" style="font-size:14px;font-weight:500;color:#18181b;margin-top:14px;">Loading…</p>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/overpass.js"></script>
+  <script src="js/router.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

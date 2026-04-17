@@ -1,0 +1,9 @@
+# GraphHopper graph cache (rebuilt on first run)
+graphhopper/graph/
+graphhopper/*.osm.pbf
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+*.swp
