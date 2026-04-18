@@ -15,8 +15,11 @@
 set -e
 
 OSM_URL="https://download.geofabrik.de/europe/germany/bayern/oberbayern-latest.osm.pbf"
-VOLUME_NAME="munich-bike-map_graphhopper-osm"   # docker volume name
 FILE="oberbayern-latest.osm.pbf"
+
+# Derive volume name from the project directory (matches how Docker Compose names volumes)
+PROJECT=$(basename "$(cd "$(dirname "$0")/.." && pwd)" | tr '[:upper:]' '[:lower:]')
+VOLUME_NAME="${PROJECT}_graphhopper-osm"
 
 echo "📦  Ensuring Docker volume exists..."
 docker volume create "$VOLUME_NAME" 2>/dev/null || true
