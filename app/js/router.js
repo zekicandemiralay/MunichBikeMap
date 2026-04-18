@@ -20,22 +20,10 @@ const ROUTE_MODES = {
   },
   low_signals: {
     label: 'Fewer lights',
-    profile: 'bike_fastest',   // TODO: restore custom profile once GH11 config is resolved
+    profile: 'bike_quiet',
     color: '#7c3aed',
     colorMuted: '#c4b5fd',
   },
-};
-
-// Custom model sent per-request for bike_low_signals.
-// Penalises major roads (where traffic lights cluster) and
-// raises distance_influence to favour quieter direct streets.
-const LOW_SIGNALS_MODEL = {
-  priority: [
-    { if: 'road_class == PRIMARY || road_class == TRUNK',         multiply_by: '0.2' },
-    { if: 'road_class == SECONDARY',                              multiply_by: '0.4' },
-    { if: 'road_class == RESIDENTIAL || road_class == UNCLASSIFIED', multiply_by: '1.2' },
-  ],
-  distance_influence: 180,
 };
 
 async function checkGHHealth() {

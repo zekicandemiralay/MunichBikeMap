@@ -142,8 +142,8 @@ function updateWPLabel(which) {
     `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
 }
 
-// ── Geocoding (Nominatim) ────────────────────────────────────────
-const MUNICH_VIEWBOX = '11.36,48.25,11.72,48.06';
+// ── Geocoding (Photon — OSM autocomplete, handles partial queries) ─
+const PHOTON_BBOX = '11.36,48.06,11.72,48.25'; // lon_min,lat_min,lon_max,lat_max
 const _debounceTimers = {};
 
 function debounce(key, fn, ms) {
@@ -152,32 +152,41 @@ function debounce(key, fn, ms) {
 }
 
 async function geocodeSearch(query) {
-  const url = new URL('https://nominatim.openstreetmap.org/search');
+  const url = new URL('https://photon.komoot.io/api/');
   url.searchParams.set('q', query);
-  url.searchParams.set('format', 'json');
-  url.searchParams.set('limit', '5');
-  url.searchParams.set('viewbox', MUNICH_VIEWBOX);
-  url.searchParams.set('addressdetails', '1');
-  url.searchParams.set('accept-language', 'en');
+  url.searchParams.set('limit', '6');
+  url.searchParams.set('bbox', PHOTON_BBOX);
+  url.searchParams.set('lang', 'en');
   const resp = await fetch(url);
-  return resp.json();
+  const data = await resp.json();
+  return data.features || [];
 }
 
-function showDropdown(which, results) {
+function photonLabel(props) {
+  return [props.name, props.street, props.housenumber].filter(Boolean).join(' ');
+}
+
+function photonSub(props) {
+  return [props.district || props.suburb, props.city || props.town || props.village]
+    .filter(Boolean).join(', ');
+}
+
+function showDropdown(which, features) {
   const dropdown = document.getElementById(`wp-${which}-dropdown`);
   dropdown.innerHTML = '';
-  if (!results.length) {
+  if (!features.length) {
     dropdown.innerHTML = '<div class="wp-dropdown-item wp-dropdown-empty">No results</div>';
   } else {
-    results.forEach(r => {
+    features.forEach(f => {
       const item = document.createElement('div');
       item.className = 'wp-dropdown-item';
-      const parts = r.display_name.split(',');
-      item.innerHTML = `<div class="item-name">${parts.slice(0, 2).join(',')}</div>` +
-        (parts[2] ? `<div class="item-sub">${parts.slice(2, 4).join(',').trim()}</div>` : '');
+      const name = photonLabel(f.properties);
+      const sub  = photonSub(f.properties);
+      item.innerHTML = `<div class="item-name">${name}</div>` +
+        (sub ? `<div class="item-sub">${sub}</div>` : '');
       item.addEventListener('mousedown', e => {
         e.preventDefault();
-        selectGeoResult(which, r);
+        selectGeoResult(which, f);
       });
       dropdown.appendChild(item);
     });
@@ -189,12 +198,12 @@ function closeDropdown(which) {
   document.getElementById(`wp-${which}-dropdown`).classList.remove('open');
 }
 
-function selectGeoResult(which, result) {
-  const latlng = { lat: parseFloat(result.lat), lng: parseFloat(result.lon) };
+function selectGeoResult(which, feature) {
+  const [lng, lat] = feature.geometry.coordinates;
+  const latlng = { lat, lng };
   closeDropdown(which);
   placeMarker(which, latlng);
-  document.getElementById(`wp-${which}`).value =
-    result.display_name.split(',').slice(0, 2).join(',').trim();
+  document.getElementById(`wp-${which}`).value = photonLabel(feature.properties);
   map.setView(latlng, Math.max(map.getZoom(), 15));
   if (RS.from && RS.to) triggerRoute();
 }
