@@ -313,15 +313,74 @@ body { display: flex; }
 .wp-dot-a { background: #16a34a; }
 .wp-dot-b { background: #dc2626; }
 
-.wp-label {
+.wp-search-wrap {
+  position: relative;
   flex: 1;
+  min-width: 0;
+}
+
+.wp-search {
+  width: 100%;
+  border: 0.5px solid #d4d4d8;
+  border-radius: 5px;
+  padding: 4px 8px;
   font-size: 12px;
-  color: #71717a;
+  color: #18181b;
+  background: white;
+  outline: none;
+  font-family: inherit;
+}
+
+.wp-search:focus {
+  border-color: #16a34a;
+  box-shadow: 0 0 0 2px rgba(22,163,74,0.12);
+}
+
+.wp-search::placeholder { color: #a1a1aa; }
+
+.wp-dropdown {
+  display: none;
+  position: absolute;
+  top: calc(100% + 3px);
+  left: 0;
+  right: 0;
+  background: white;
+  border: 0.5px solid #d4d4d8;
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+  z-index: 3000;
+  overflow: hidden;
+}
+
+.wp-dropdown.open { display: block; }
+
+.wp-dropdown-item {
+  padding: 7px 10px;
+  cursor: pointer;
+  border-bottom: 0.5px solid #f4f4f5;
+}
+
+.wp-dropdown-item:last-child { border-bottom: none; }
+.wp-dropdown-item:hover { background: #f0fdf4; }
+.wp-dropdown-empty { color: #71717a; cursor: default; font-size: 12px; }
+.wp-dropdown-empty:hover { background: white; }
+
+.item-name {
+  font-size: 12px;
+  color: #18181b;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.wp-label.set { color: #18181b; font-weight: 500; }
+
+.item-sub {
+  font-size: 11px;
+  color: #71717a;
+  margin-top: 1px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 
 .pick-btn {
   background: none;

@@ -30,13 +30,19 @@
 
       <div class="waypoint-row">
         <div class="wp-dot wp-dot-a">A</div>
-        <div class="wp-label" id="wp-from">Not set</div>
-        <button class="pick-btn" id="pick-from" onclick="startPicking('from')">Set</button>
+        <div class="wp-search-wrap" id="wp-from-wrap">
+          <input type="text" class="wp-search" id="wp-from" placeholder="Search start…" autocomplete="off" />
+          <div class="wp-dropdown" id="wp-from-dropdown"></div>
+        </div>
+        <button class="pick-btn" id="pick-from" onclick="startPicking('from')" title="Pick on map">📍</button>
       </div>
       <div class="waypoint-row">
         <div class="wp-dot wp-dot-b">B</div>
-        <div class="wp-label" id="wp-to">Not set</div>
-        <button class="pick-btn" id="pick-to" onclick="startPicking('to')">Set</button>
+        <div class="wp-search-wrap" id="wp-to-wrap">
+          <input type="text" class="wp-search" id="wp-to" placeholder="Search destination…" autocomplete="off" />
+          <div class="wp-dropdown" id="wp-to-dropdown"></div>
+        </div>
+        <button class="pick-btn" id="pick-to" onclick="startPicking('to')" title="Pick on map">📍</button>
       </div>
 
       <div class="mode-tabs">

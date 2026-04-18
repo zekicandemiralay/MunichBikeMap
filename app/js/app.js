@@ -134,11 +134,90 @@ function placeMarker(which, latlng) {
 
 function updateWPLabel(which) {
   const latlng = RS[which];
-  const el = document.getElementById(`wp-${which}`);
-  el.textContent = `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
-  el.style.color  = '#18181b';
-  el.style.fontWeight = '500';
+  document.getElementById(`wp-${which}`).value =
+    `${latlng.lat.toFixed(4)}, ${latlng.lng.toFixed(4)}`;
 }
+
+// ── Geocoding (Nominatim) ────────────────────────────────────────
+const MUNICH_VIEWBOX = '11.36,48.25,11.72,48.06';
+const _debounceTimers = {};
+
+function debounce(key, fn, ms) {
+  clearTimeout(_debounceTimers[key]);
+  _debounceTimers[key] = setTimeout(fn, ms);
+}
+
+async function geocodeSearch(query) {
+  const url = new URL('https://nominatim.openstreetmap.org/search');
+  url.searchParams.set('q', query);
+  url.searchParams.set('format', 'json');
+  url.searchParams.set('limit', '5');
+  url.searchParams.set('viewbox', MUNICH_VIEWBOX);
+  url.searchParams.set('addressdetails', '1');
+  url.searchParams.set('accept-language', 'en');
+  const resp = await fetch(url);
+  return resp.json();
+}
+
+function showDropdown(which, results) {
+  const dropdown = document.getElementById(`wp-${which}-dropdown`);
+  dropdown.innerHTML = '';
+  if (!results.length) {
+    dropdown.innerHTML = '<div class="wp-dropdown-item wp-dropdown-empty">No results</div>';
+  } else {
+    results.forEach(r => {
+      const item = document.createElement('div');
+      item.className = 'wp-dropdown-item';
+      const parts = r.display_name.split(',');
+      item.innerHTML = `<div class="item-name">${parts.slice(0, 2).join(',')}</div>` +
+        (parts[2] ? `<div class="item-sub">${parts.slice(2, 4).join(',').trim()}</div>` : '');
+      item.addEventListener('mousedown', e => {
+        e.preventDefault();
+        selectGeoResult(which, r);
+      });
+      dropdown.appendChild(item);
+    });
+  }
+  dropdown.classList.add('open');
+}
+
+function closeDropdown(which) {
+  document.getElementById(`wp-${which}-dropdown`).classList.remove('open');
+}
+
+function selectGeoResult(which, result) {
+  const latlng = { lat: parseFloat(result.lat), lng: parseFloat(result.lon) };
+  closeDropdown(which);
+  placeMarker(which, latlng);
+  document.getElementById(`wp-${which}`).value =
+    result.display_name.split(',').slice(0, 2).join(',').trim();
+  map.setView(latlng, Math.max(map.getZoom(), 15));
+  if (RS.from && RS.to) triggerRoute();
+}
+
+function setupSearchInput(which) {
+  const input = document.getElementById(`wp-${which}`);
+  input.addEventListener('input', () => {
+    const q = input.value.trim();
+    if (q.length < 2) { closeDropdown(which); return; }
+    debounce(`search-${which}`, async () => {
+      try {
+        const results = await geocodeSearch(q);
+        showDropdown(which, results);
+      } catch { closeDropdown(which); }
+    }, 300);
+  });
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') closeDropdown(which);
+  });
+}
+
+document.addEventListener('click', e => {
+  ['from', 'to'].forEach(which => {
+    const wrap = document.getElementById(`wp-${which}-wrap`);
+    if (wrap && !wrap.contains(e.target)) closeDropdown(which);
+  });
+});
 
 // ── Mode selector ────────────────────────────────────────────────
 document.querySelectorAll('.mode-btn').forEach(btn => {
@@ -237,9 +316,7 @@ window.clearRoute = function() {
   ['from','to'].forEach(w => {
     if (RS[`${w}Marker`]) { map.removeLayer(RS[`${w}Marker`]); RS[`${w}Marker`]=null; }
     RS[w] = null;
-    const el = document.getElementById(`wp-${w}`);
-    el.textContent = 'Not set';
-    el.style.color = el.style.fontWeight = '';
+    document.getElementById(`wp-${w}`).value = '';
   });
   RS.routes = [];
   document.getElementById('route-list').innerHTML = '';
@@ -382,6 +459,8 @@ window.loadData = async function(forceOnline) {
 };
 
 // ── Init ─────────────────────────────────────────────────────────
+setupSearchInput('from');
+setupSearchInput('to');
 loadData();
 checkRoutingEngine();
 setInterval(checkRoutingEngine, 30000);
