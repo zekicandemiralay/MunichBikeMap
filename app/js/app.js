@@ -106,18 +106,22 @@ function cancelPickingUI() {
 window.cancelPicking = cancelPickingUI;
 window.startPicking  = startPicking;
 
+function wpIcon(which) {
+  const color  = which === 'from' ? '#16a34a' : '#dc2626';
+  const letter = which === 'from' ? 'A' : 'B';
+  return L.divIcon({
+    className: '',
+    html: `<div style="width:26px;height:26px;border-radius:50%;background:${color};border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;">${letter}</div>`,
+    iconSize: [26, 26], iconAnchor: [13, 13],
+  });
+}
+
 function placeMarker(which, latlng) {
   RS[which] = latlng;
   if (RS[`${which}Marker`]) map.removeLayer(RS[`${which}Marker`]);
 
-  const color  = which === 'from' ? '#16a34a' : '#dc2626';
-  const letter = which === 'from' ? 'A' : 'B';
   const marker = L.marker(latlng, {
-    icon: L.divIcon({
-      className: '',
-      html: `<div style="width:26px;height:26px;border-radius:50%;background:${color};border:2px solid white;box-shadow:0 1px 4px rgba(0,0,0,.3);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:700;color:white;">${letter}</div>`,
-      iconSize: [26, 26], iconAnchor: [13, 13],
-    }),
+    icon: wpIcon(which),
     draggable: true,
     zIndexOffset: 1000,
   }).addTo(map);
@@ -219,6 +223,117 @@ document.addEventListener('click', e => {
   });
 });
 
+// ── Swap A↔B ────────────────────────────────────────────────────
+window.swapWaypoints = function() {
+  if (!RS.from && !RS.to) return;
+  [RS.from, RS.to] = [RS.to, RS.from];
+  [RS.fromMarker, RS.toMarker] = [RS.toMarker, RS.fromMarker];
+  if (RS.fromMarker) RS.fromMarker.setIcon(wpIcon('from'));
+  if (RS.toMarker)   RS.toMarker.setIcon(wpIcon('to'));
+  const fv = document.getElementById('wp-from').value;
+  const tv = document.getElementById('wp-to').value;
+  document.getElementById('wp-from').value = tv;
+  document.getElementById('wp-to').value   = fv;
+  if (RS.from && RS.to) triggerRoute();
+};
+
+// ── My location ──────────────────────────────────────────────────
+window.locateMe = function() {
+  if (!navigator.geolocation) return;
+  const btn = document.getElementById('locate-btn');
+  btn.textContent = '…'; btn.disabled = true;
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      btn.textContent = '◎'; btn.disabled = false;
+      const latlng = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+      placeMarker('from', latlng);
+      document.getElementById('wp-from').value = 'My location';
+      map.setView(latlng, 15);
+      if (RS.from && RS.to) triggerRoute();
+    },
+    () => { btn.textContent = '◎'; btn.disabled = false; },
+    { enableHighAccuracy: true, timeout: 8000 }
+  );
+};
+
+// ── Share route link ─────────────────────────────────────────────
+function encodeRouteHash() {
+  if (!RS.from || !RS.to) return;
+  const h = `#from=${RS.from.lat.toFixed(5)},${RS.from.lng.toFixed(5)}` +
+            `&to=${RS.to.lat.toFixed(5)},${RS.to.lng.toFixed(5)}` +
+            `&mode=${RS.activeMode}`;
+  history.replaceState(null, '', h);
+}
+
+function decodeRouteHash() {
+  const hash = location.hash.slice(1);
+  if (!hash) return;
+  const p = Object.fromEntries(hash.split('&').map(s => s.split('=')));
+  if (!p.from || !p.to) return;
+  const [flat, flng] = p.from.split(',').map(Number);
+  const [tlat, tlng] = p.to.split(',').map(Number);
+  if ([flat, flng, tlat, tlng].some(isNaN)) return;
+  if (p.mode && ROUTE_MODES[p.mode]) {
+    RS.activeMode = p.mode;
+    document.querySelectorAll('.mode-btn').forEach(b =>
+      b.classList.toggle('active', b.dataset.mode === p.mode)
+    );
+  }
+  placeMarker('from', { lat: flat, lng: flng });
+  placeMarker('to',   { lat: tlat, lng: tlng });
+  triggerRoute();
+}
+
+window.copyShareLink = function() {
+  encodeRouteHash();
+  navigator.clipboard.writeText(location.href).then(() => {
+    const btn = document.getElementById('share-btn');
+    const orig = btn.textContent;
+    btn.textContent = '✓ Copied!';
+    setTimeout(() => btn.textContent = orig, 2000);
+  });
+};
+
+// ── Elevation profile ────────────────────────────────────────────
+function renderElevationProfile(route) {
+  const el = document.getElementById('elevation-profile');
+  if (!route?.elevProfile || route.elevProfile.length < 2) {
+    el.style.display = 'none'; return;
+  }
+  const profile   = route.elevProfile;
+  const W = 228, H = 56, P = 2;
+  const totalDist = profile[profile.length - 1].dist || 1;
+  const eles      = profile.map(p => p.ele);
+  const minE = Math.min(...eles), maxE = Math.max(...eles);
+  const rangeE = maxE - minE || 1;
+
+  const pts = profile.map(({ dist, ele }) => {
+    const x = P + (dist / totalDist) * (W - P * 2);
+    const y = P + (1 - (ele - minE) / rangeE) * (H - P * 2);
+    return `${x.toFixed(1)},${y.toFixed(1)}`;
+  });
+  const line = `M${pts.join('L')}`;
+  const fill = `${line}L${W - P},${H - P}L${P},${H - P}Z`;
+
+  el.style.display = 'block';
+  el.innerHTML = `
+    <div class="elev-stats">
+      <span>↑ ${route.ascent} m</span>
+      <span>↓ ${route.descent} m</span>
+      <span class="elev-range">${Math.round(minE)}–${Math.round(maxE)} m</span>
+    </div>
+    <svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">
+      <defs>
+        <linearGradient id="elevGrad" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%"   stop-color="#16a34a" stop-opacity="0.35"/>
+          <stop offset="100%" stop-color="#16a34a" stop-opacity="0.03"/>
+        </linearGradient>
+      </defs>
+      <path d="${fill}" fill="url(#elevGrad)"/>
+      <path d="${line}" fill="none" stroke="#16a34a" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>
+    </svg>`;
+}
+
 // ── Mode selector ────────────────────────────────────────────────
 document.querySelectorAll('.mode-btn').forEach(btn => {
   btn.addEventListener('click', () => {
@@ -240,6 +355,10 @@ async function triggerRoute() {
     RS.routes = routes; RS.selectedIdx = 0;
     renderRoutePolylines();
     renderRouteList();
+    renderElevationProfile(routes[0]);
+    encodeRouteHash();
+    document.getElementById('route-actions').style.display = 'flex';
+    document.getElementById('clear-btn-solo').style.display = 'none';
     setRouteStatus('ok', `${routes.length} route${routes.length > 1 ? 's' : ''} found`);
     if (routes.length > 0) map.fitBounds(L.polyline(routes[0].latlngs).getBounds(), { padding:[50,50] });
   } catch(err) {
@@ -292,6 +411,7 @@ function selectRoute(idx) {
     if (sel) { casing.bringToFront(); poly.bringToFront(); }
   });
   document.querySelectorAll('.route-item').forEach((el,i) => el.classList.toggle('selected', i===idx));
+  renderElevationProfile(RS.routes[idx]);
 }
 window.selectRoute = selectRoute;
 
@@ -320,6 +440,10 @@ window.clearRoute = function() {
   });
   RS.routes = [];
   document.getElementById('route-list').innerHTML = '';
+  document.getElementById('elevation-profile').style.display = 'none';
+  document.getElementById('route-actions').style.display = 'none';
+  document.getElementById('clear-btn-solo').style.display = '';
+  history.replaceState(null, '', location.pathname);
   setRouteStatus('', '');
 };
 
@@ -461,6 +585,7 @@ window.loadData = async function(forceOnline) {
 // ── Init ─────────────────────────────────────────────────────────
 setupSearchInput('from');
 setupSearchInput('to');
+decodeRouteHash();
 loadData();
 checkRoutingEngine();
 setInterval(checkRoutingEngine, 30000);

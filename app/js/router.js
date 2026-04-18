@@ -60,6 +60,7 @@ async function fetchRoutes(from, to, modeKey) {
       max_share_factor: 0.7,
     },
     points_encoded: false,
+    elevation: true,
     instructions: false,
     locale: 'en',
   };
@@ -80,12 +81,39 @@ async function fetchRoutes(from, to, modeKey) {
 }
 
 function processPath(path) {
+  const coords = path.points.coordinates; // [lng, lat, ele]
+  const latlngs = coords.map(([lon, lat]) => [lat, lon]);
+
+  let cumDist = 0, ascent = 0, descent = 0;
+  const elevProfile = coords.map(([lon, lat, ele], i) => {
+    if (i > 0) {
+      const [plon, plat] = coords[i - 1];
+      cumDist += haversineM(plat, plon, lat, lon);
+      const diff = (ele || 0) - (coords[i - 1][2] || 0);
+      if (diff > 0) ascent  += diff;
+      else          descent += -diff;
+    }
+    return { dist: cumDist, ele: ele || 0 };
+  });
+
   return {
     distance: path.distance,
     time:     path.time,
-    latlngs:  path.points.coordinates.map(([lon, lat]) => [lat, lon]),
+    latlngs,
+    elevProfile,
+    ascent:  Math.round(ascent),
+    descent: Math.round(descent),
     signalEstimate: null,
   };
+}
+
+function haversineM(lat1, lon1, lat2, lon2) {
+  const R = 6371000, toRad = Math.PI / 180;
+  const dLat = (lat2 - lat1) * toRad;
+  const dLon = (lon2 - lon1) * toRad;
+  const a = Math.sin(dLat / 2) ** 2 +
+    Math.cos(lat1 * toRad) * Math.cos(lat2 * toRad) * Math.sin(dLon / 2) ** 2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
 
 // ── Signal counting ──────────────────────────────────────────────

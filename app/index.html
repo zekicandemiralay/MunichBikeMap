@@ -34,7 +34,11 @@
           <input type="text" class="wp-search" id="wp-from" placeholder="Search start…" autocomplete="off" />
           <div class="wp-dropdown" id="wp-from-dropdown"></div>
         </div>
+        <button class="icon-btn" id="locate-btn" onclick="locateMe()" title="Use my location">◎</button>
         <button class="pick-btn" id="pick-from" onclick="startPicking('from')" title="Pick on map">📍</button>
+      </div>
+      <div class="swap-row">
+        <button class="swap-btn" onclick="swapWaypoints()" title="Swap start and end">⇅</button>
       </div>
       <div class="waypoint-row">
         <div class="wp-dot wp-dot-b">B</div>
@@ -58,8 +62,13 @@
       </div>
 
       <div id="route-list"></div>
+      <div id="elevation-profile" style="display:none;margin:6px 0 2px;"></div>
       <div id="route-status" style="font-size:12px;min-height:18px;margin:4px 0;"></div>
-      <button class="btn-secondary" onclick="clearRoute()">✕ Clear route</button>
+      <div id="route-actions" style="display:none;display:flex;gap:6px;margin-bottom:4px;">
+        <button class="btn-secondary" id="share-btn" onclick="copyShareLink()" style="flex:1;">🔗 Share</button>
+        <button class="btn-secondary" onclick="clearRoute()" style="flex:1;">✕ Clear</button>
+      </div>
+      <button class="btn-secondary" id="clear-btn-solo" onclick="clearRoute()">✕ Clear route</button>
     </section>
 
     <!-- Layers -->
